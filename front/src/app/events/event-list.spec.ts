@@ -1,24 +1,34 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { vi } from 'vitest';
 import { EventList } from './event-list';
 
 describe('EventList', () => {
   let http: HttpTestingController;
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+  function configure(queryParams: Record<string, string> = {}) {
+    TestBed.configureTestingModule({
       imports: [EventList],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    }).compileComponents();
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
+        },
+      ],
+    });
     http = TestBed.inject(HttpTestingController);
-  });
+  }
 
   afterEach(() => {
     http.verify();
   });
 
   it("affiche l'erreur d'inscription sans masquer la liste des événements", async () => {
+    configure();
     const fixture = TestBed.createComponent(EventList);
     fixture.detectChanges();
 
@@ -32,6 +42,7 @@ describe('EventList', () => {
           location: 'Parking IUT',
           capacity: 3,
           placesRestantes: 1,
+          price: 0,
         },
       ],
       totalItems: 1,
@@ -51,7 +62,6 @@ describe('EventList', () => {
         { detail: 'La jauge de cet événement est atteinte. Inscription refusée.' },
         { status: 400, statusText: 'Bad Request' },
       );
-    // Sur erreur d'inscription, la liste est rafraîchie pour refléter la jauge réelle
     http.expectOne('/api/events').flush({
       member: [
         {
@@ -62,6 +72,7 @@ describe('EventList', () => {
           location: 'Parking IUT',
           capacity: 3,
           placesRestantes: 0,
+          price: 0,
         },
       ],
       totalItems: 1,
@@ -76,5 +87,70 @@ describe('EventList', () => {
     );
     expect(el.querySelector('.cards')).not.toBeNull();
     expect(el.querySelector('.badge.full')?.textContent).toContain('Complet');
+  });
+
+  it('redirige vers Stripe Checkout pour un événement payant', async () => {
+    configure();
+    const fixture = TestBed.createComponent(EventList);
+    const redirectSpy = vi
+      .spyOn(
+        fixture.componentInstance as unknown as { redirectToUrl: (url: string) => void },
+        'redirectToUrl',
+      )
+      .mockImplementation(() => undefined);
+
+    fixture.detectChanges();
+
+    http.expectOne('/api/events').flush({
+      member: [
+        {
+          id: 2,
+          title: 'Concert étudiant',
+          description: null,
+          startsAt: '2030-02-01T20:00:00+00:00',
+          location: 'Amphi A',
+          capacity: 100,
+          placesRestantes: 50,
+          price: 1500,
+        },
+      ],
+      totalItems: 1,
+    });
+    http.expectOne('/api/registrations').flush({ member: [], totalItems: 0 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('15,00 €');
+
+    (el.querySelector('button.register') as HTMLButtonElement).click();
+
+    http.expectOne('/api/registrations').flush({
+      id: 10,
+      event: '/api/events/2',
+      statut: 'pending',
+      registeredAt: '2030-01-01T10:00:00+00:00',
+      checkoutUrl: 'https://checkout.stripe.com/c/pay/cs_test_123',
+    });
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(redirectSpy).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_test_123');
+    expect(el.querySelector('.badge.pending')?.textContent).toContain('Paiement en attente');
+  });
+
+  it('affiche un message adapté au retour de paiement Stripe', async () => {
+    configure({ payment: 'success' });
+    const fixture = TestBed.createComponent(EventList);
+    fixture.detectChanges();
+
+    http.expectOne('/api/events').flush({ member: [], totalItems: 0 });
+    http.expectOne('/api/registrations').flush({ member: [], totalItems: 0 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const status = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
+    expect(status?.textContent).toContain('Paiement enregistré');
   });
 });

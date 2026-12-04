@@ -11,6 +11,7 @@ export interface EventItem {
   location: string;
   capacity: number;
   placesRestantes: number;
+  price: number;
 }
 
 /** Forme d'une inscription renvoyée par l'API. */
@@ -19,6 +20,7 @@ export interface Registration {
   event: string; // IRI de l'événement (/api/events/1)
   statut: string;
   registeredAt: string;
+  checkoutUrl?: string | null;
 }
 
 /** Collection au format JSON-LD / Hydra renvoyée par API Platform. */

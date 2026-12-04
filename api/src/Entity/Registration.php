@@ -62,6 +62,13 @@ class Registration
     #[Groups(['registration:read'])]
     private string $statut = self::STATUT_CONFIRMED;
 
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $stripeSessionId = null;
+
+    /** URL Stripe Checkout renvoyée à la création pour les événements payants (non persistée). */
+    #[Groups(['registration:read'])]
+    private ?string $checkoutUrl = null;
+
     public function getId(): ?int
     {
         return $this->id;
@@ -111,6 +118,30 @@ class Registration
     public function setStatut(string $statut): static
     {
         $this->statut = $statut;
+
+        return $this;
+    }
+
+    public function getStripeSessionId(): ?string
+    {
+        return $this->stripeSessionId;
+    }
+
+    public function setStripeSessionId(?string $stripeSessionId): static
+    {
+        $this->stripeSessionId = $stripeSessionId;
+
+        return $this;
+    }
+
+    public function getCheckoutUrl(): ?string
+    {
+        return $this->checkoutUrl;
+    }
+
+    public function setCheckoutUrl(?string $checkoutUrl): static
+    {
+        $this->checkoutUrl = $checkoutUrl;
 
         return $this;
     }

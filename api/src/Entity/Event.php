@@ -70,6 +70,12 @@ class Event
     #[Groups(['event:read'])]
     private ?int $placesRestantes = null;
 
+    /** Prix en centimes (0 = événement gratuit). */
+    #[ORM\Column(options: ['default' => 0])]
+    #[Assert\PositiveOrZero]
+    #[Groups(['event:read'])]
+    private int $price = 0;
+
     /** @var Collection<int, Registration> */
     #[ORM\OneToMany(targetEntity: Registration::class, mappedBy: 'event', orphanRemoval: true)]
     private Collection $registrations;
@@ -153,6 +159,18 @@ class Event
     public function setPlacesRestantes(?int $placesRestantes): static
     {
         $this->placesRestantes = $placesRestantes;
+
+        return $this;
+    }
+
+    public function getPrice(): int
+    {
+        return $this->price;
+    }
+
+    public function setPrice(int $price): static
+    {
+        $this->price = $price;
 
         return $this;
     }
