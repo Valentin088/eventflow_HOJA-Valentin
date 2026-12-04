@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      body {
+        font-family: 'DejaVu Sans', sans-serif;
+        color: #0f172a;
+        margin: 0;
+        padding: 28px;
+        background: #ffffff;
+      }
+      .ticket {
+        border: 2px solid #4f46e5;
+        border-radius: 12px;
+        padding: 24px;
+      }
+      .header {
+        border-bottom: 1px solid #e2e8f0;
+        padding-bottom: 14px;
+        margin-bottom: 18px;
+      }
+      .brand {
+        font-size: 13px;
+        font-weight: bold;
+        color: #4f46e5;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      h1 {
+        margin: 6px 0 0;
+        font-size: 22px;
+        color: #0f172a;
+      }
+      .details {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 20px;
+      }
+      .details td {
+        padding: 8px 0;
+        vertical-align: top;
+        font-size: 13px;
+      }
+      .label {
+        width: 140px;
+        color: #64748b;
+        font-weight: bold;
+      }
+      .qr-box {
+        text-align: center;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 8px;
+        padding: 16px;
+      }
+      .qr-box img {
+        width: 160px;
+        height: 160px;
+      }
+      .code {
+        margin-top: 8px;
+        font-family: monospace;
+        font-size: 11px;
+        color: #475569;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="ticket">
+      <div class="header">
+        <div class="brand">EventFlow — Billet d'entrée</div>
+        <h1>{{ event.title }}</h1>
+      </div>
+
+      <table class="details">
+        <tr>
+          <td class="label">Date et heure</td>
+          <td>{{ event.startsAt|date('d/m/Y à H:i') }}</td>
+        </tr>
+        <tr>
+          <td class="label">Lieu</td>
+          <td>{{ event.location }}</td>
+        </tr>
+        <tr>
+          <td class="label">Participant</td>
+          <td>{{ user.email }}</td>
+        </tr>
+        <tr>
+          <td class="label">Tarif</td>
+          <td>{{ event.price > 0 ? (event.price / 100)|number_format(2, ',', ' ') ~ ' €' : 'Gratuit' }}</td>
+        </tr>
+      </table>
+
+      <div class="qr-box">
+        <img src="{{ qrDataUri }}" alt="QR Code du billet" />
+        <div class="code">Identifiant billet : {{ ticketCode }}</div>
+      </div>
+    </div>
+  </body>
+</html>

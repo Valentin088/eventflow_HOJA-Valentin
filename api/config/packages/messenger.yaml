@@ -17,8 +17,8 @@ framework:
         routing:
             # Tous les mails partent en asynchrone : le worker les envoie à Mailpit
             Symfony\Component\Mailer\Messenger\SendEmailMessage: async
-            # Ticket 3 : routez ici votre message de génération de billet
-            # App\Message\GenerateTicket: async
+            # Ticket 3 : génération asynchrone du billet PDF + QR code + envoi par mail
+            App\Message\GenerateTicket: async
 
 when@test:
     framework:
@@ -26,3 +26,6 @@ when@test:
             transports:
                 async: 'in-memory://'
                 failed: 'in-memory://'
+                sync: 'sync://'
+            routing:
+                Symfony\Component\Mailer\Messenger\SendEmailMessage: sync

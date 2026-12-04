@@ -65,6 +65,14 @@ class Registration
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $stripeSessionId = null;
 
+    #[ORM\Column(length: 36, unique: true, nullable: true)]
+    #[Groups(['registration:read'])]
+    private ?string $ticketCode = null;
+
+    #[ORM\Column(nullable: true)]
+    #[Groups(['registration:read'])]
+    private ?\DateTimeImmutable $ticketSentAt = null;
+
     /** URL Stripe Checkout renvoyée à la création pour les événements payants (non persistée). */
     #[Groups(['registration:read'])]
     private ?string $checkoutUrl = null;
@@ -142,6 +150,30 @@ class Registration
     public function setCheckoutUrl(?string $checkoutUrl): static
     {
         $this->checkoutUrl = $checkoutUrl;
+
+        return $this;
+    }
+
+    public function getTicketCode(): ?string
+    {
+        return $this->ticketCode;
+    }
+
+    public function setTicketCode(?string $ticketCode): static
+    {
+        $this->ticketCode = $ticketCode;
+
+        return $this;
+    }
+
+    public function getTicketSentAt(): ?\DateTimeImmutable
+    {
+        return $this->ticketSentAt;
+    }
+
+    public function setTicketSentAt(?\DateTimeImmutable $ticketSentAt): static
+    {
+        $this->ticketSentAt = $ticketSentAt;
 
         return $this;
     }
