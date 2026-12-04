@@ -6,10 +6,15 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Event;
 use App\Entity\Registration;
+use App\Payment\PaymentGatewayException;
+use App\Payment\PaymentGatewayInterface;
 use App\Repository\RegistrationRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -19,6 +24,10 @@ final class RegistrationProcessor implements ProcessorInterface
         private readonly EntityManagerInterface $em,
         private readonly TokenStorageInterface $tokenStorage,
         private readonly RegistrationRepository $registrationRepository,
+        private readonly PaymentGatewayInterface $paymentGateway,
+        #[Autowire('%env(FRONT_URL)%')]
+        private readonly string $frontUrl,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -38,10 +47,11 @@ final class RegistrationProcessor implements ProcessorInterface
             throw new BadRequestHttpException('L\'événement est requis.');
         }
 
-        // Vérification : l'événement ne doit pas être passé
         if ($event->getStartsAt() < new \DateTimeImmutable()) {
             throw new BadRequestHttpException('Cet événement est déjà passé. Vous ne pouvez pas vous inscrire.');
         }
+
+        $isPaid = false;
 
         $this->em->getConnection()->beginTransaction();
         try {
@@ -52,26 +62,27 @@ final class RegistrationProcessor implements ProcessorInterface
             }
 
             // Vérification : pas déjà inscrit (doublon garanti aussi par la contrainte d'unicité en base)
-            $alreadyRegistered = $this->em->getRepository(Registration::class)
+            $alreadyRegistered = $this->registrationRepository
                 ->count(['user' => $user, 'event' => $lockedEvent]) > 0;
             if ($alreadyRegistered) {
                 throw new BadRequestHttpException('Vous êtes déjà inscrit à cet événement.');
             }
 
-            // Vérification : jauge non atteinte (inscriptions confirmées seulement)
+            // Vérification : jauge non atteinte (inscriptions confirmées + en attente de paiement)
             $inscrits = $this->registrationRepository->countActiveForEvent($lockedEvent);
             if ($inscrits >= $lockedEvent->getCapacity()) {
                 throw new BadRequestHttpException('La jauge de cet événement est atteinte. Inscription refusée.');
             }
 
-            // Mise à jour des places restantes sur l'événement
+            $isPaid = $lockedEvent->getPrice() > 0;
+
             $lockedEvent->setPlacesRestantes($lockedEvent->getCapacity() - ($inscrits + 1));
             $this->em->persist($lockedEvent);
 
-            // Création de l'inscription
             $data->setUser($user);
+            $data->setEvent($lockedEvent);
             $data->setRegisteredAt(new \DateTimeImmutable());
-            $data->setStatut(Registration::STATUT_CONFIRMED);
+            $data->setStatut($isPaid ? Registration::STATUT_PENDING : Registration::STATUT_CONFIRMED);
             $this->em->persist($data);
 
             $this->em->flush();
@@ -81,6 +92,62 @@ final class RegistrationProcessor implements ProcessorInterface
             throw $e;
         }
 
+        if ($isPaid) {
+            $baseFrontUrl = rtrim($this->frontUrl, '/');
+            $successUrl = $baseFrontUrl.'/events?payment=success&session_id={CHECKOUT_SESSION_ID}';
+            $cancelUrl = $baseFrontUrl.'/events?payment=cancelled&registration_id='.$data->getId();
+
+            try {
+                $session = $this->paymentGateway->createCheckoutSession($data, $successUrl, $cancelUrl);
+                $data->setStripeSessionId($session->sessionId);
+                $data->setCheckoutUrl($session->url);
+                $this->em->flush();
+            } catch (PaymentGatewayException $e) {
+                $this->logger->warning('Création session Stripe Checkout impossible : '.$e->getMessage(), [
+                    'registration_id' => $data->getId(),
+                ]);
+                $this->releaseFailedPendingRegistration($data);
+
+                throw new ServiceUnavailableHttpException(null, 'Le service de paiement est momentanément indisponible. Veuillez réessayer plus tard.', $e);
+            }
+        }
+
         return $data;
+    }
+
+    /**
+     * Libère la place réservée si la création de la session Stripe échoue.
+     */
+    private function releaseFailedPendingRegistration(Registration $registration): void
+    {
+        $eventId = $registration->getEvent()?->getId();
+        $registrationId = $registration->getId();
+        if (null === $registrationId) {
+            return;
+        }
+
+        $this->em->getConnection()->beginTransaction();
+        try {
+            $lockedEvent = null !== $eventId
+                ? $this->em->find(Event::class, $eventId, LockMode::PESSIMISTIC_WRITE)
+                : null;
+            $managedRegistration = $this->em->find(Registration::class, $registrationId);
+
+            if ($managedRegistration instanceof Registration) {
+                $this->em->remove($managedRegistration);
+                $this->em->flush();
+            }
+
+            if ($lockedEvent instanceof Event) {
+                $inscrits = $this->registrationRepository->countActiveForEvent($lockedEvent);
+                $lockedEvent->setPlacesRestantes(max(0, $lockedEvent->getCapacity() - $inscrits));
+                $this->em->flush();
+            }
+
+            $this->em->getConnection()->commit();
+        } catch (\Throwable $rollbackError) {
+            $this->em->getConnection()->rollBack();
+            $this->logger->error('Échec du rollback de l\'inscription pending : '.$rollbackError->getMessage());
+        }
     }
 }
