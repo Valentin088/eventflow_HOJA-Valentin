@@ -25,7 +25,7 @@ final class RegistrationTest extends ApiTestCase
 
         $client = $this->createAuthenticatedClient('alice@eventflow.test');
         $client->request('POST', '/api/registrations', [
-            'json' => ['event' => '/api/events/'.$event->getId(), 'statut' => 'confirmed'],
+            'json' => ['event' => '/api/events/'.$event->getId()],
             'headers' => ['Content-Type' => 'application/ld+json'],
         ]);
 
@@ -34,6 +34,11 @@ final class RegistrationTest extends ApiTestCase
             'event' => '/api/events/'.$event->getId(),
             'statut' => 'confirmed',
         ]);
+
+        // Vérifie que placesRestantes a bien été décrémenté sur GET /api/events/{id}
+        $client->request('GET', '/api/events/'.$event->getId());
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonContains(['placesRestantes' => 2]);
 
         // Vérifie en base que l'inscription existe
         $registration = $this->em->getRepository(Registration::class)->findOneBy([
@@ -64,7 +69,7 @@ final class RegistrationTest extends ApiTestCase
         // Carol tente de s'inscrire : doit être refusé
         $client = $this->createAuthenticatedClient('carol@eventflow.test');
         $client->request('POST', '/api/registrations', [
-            'json' => ['event' => '/api/events/'.$event->getId(), 'statut' => 'confirmed'],
+            'json' => ['event' => '/api/events/'.$event->getId()],
             'headers' => ['Content-Type' => 'application/ld+json'],
         ]);
 
@@ -90,7 +95,7 @@ final class RegistrationTest extends ApiTestCase
 
         $client = $this->createAuthenticatedClient('alice@eventflow.test');
         $client->request('POST', '/api/registrations', [
-            'json' => ['event' => '/api/events/'.$event->getId(), 'statut' => 'confirmed'],
+            'json' => ['event' => '/api/events/'.$event->getId()],
             'headers' => ['Content-Type' => 'application/ld+json'],
         ]);
 
@@ -114,7 +119,7 @@ final class RegistrationTest extends ApiTestCase
 
         $client = $this->createAuthenticatedClient('alice@eventflow.test');
         $client->request('POST', '/api/registrations', [
-            'json' => ['event' => '/api/events/'.$event->getId(), 'statut' => 'confirmed'],
+            'json' => ['event' => '/api/events/'.$event->getId()],
             'headers' => ['Content-Type' => 'application/ld+json'],
         ]);
 
@@ -157,6 +162,7 @@ final class RegistrationTest extends ApiTestCase
             ->setTitle('Atelier vélo')
             ->setLocation('Salle 101')
             ->setCapacity(5)
+            ->setPlacesRestantes(4)
             ->setStartsAt(new \DateTimeImmutable('+1 week'));
         $this->em->persist($event);
         $this->em->flush();
@@ -168,10 +174,34 @@ final class RegistrationTest extends ApiTestCase
 
         $this->assertResponseStatusCodeSame(204);
 
-        // L'inscription n'existe plus
+        // L'inscription n'existe plus et la place est libérée
         $this->assertNull(
             $this->em->getRepository(Registration::class)->find($registration->getId())
         );
+        $client->request('GET', '/api/events/'.$event->getId());
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonContains(['placesRestantes' => 5]);
+    }
+
+    public function testUserCannotCancelOtherUsersRegistration(): void
+    {
+        $this->createUser('alice@eventflow.test');
+        $bob = $this->createUser('bob@eventflow.test');
+
+        $event = (new Event())
+            ->setTitle('Atelier vélo')
+            ->setLocation('Salle 101')
+            ->setCapacity(5)
+            ->setStartsAt(new \DateTimeImmutable('+1 week'));
+        $this->em->persist($event);
+        $this->em->flush();
+
+        $registration = $this->createRegistration($bob, $event);
+
+        $client = $this->createAuthenticatedClient('alice@eventflow.test');
+        $client->request('DELETE', '/api/registrations/'.$registration->getId());
+
+        $this->assertResponseStatusCodeSame(403);
     }
 
     /* ------------------------------------------------------------------ */
