@@ -41,7 +41,6 @@ export class EventService {
   register(eventId: number): Observable<Registration> {
     return this.http.post<Registration>('/api/registrations', {
       event: `/api/events/${eventId}`,
-      statut: 'confirmed',
     });
   }
 
