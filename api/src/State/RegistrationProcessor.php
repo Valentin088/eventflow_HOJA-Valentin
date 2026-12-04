@@ -2,11 +2,12 @@
 
 namespace App\State;
 
+use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
-use App\Entity\Registration;
 use App\Entity\Event;
+use App\Entity\Registration;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\LockMode;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -18,7 +19,7 @@ final class RegistrationProcessor implements ProcessorInterface
     ) {
     }
 
-    public function process(mixed $data, array $context = []): Registration
+    public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): Registration
     {
         if (!$data instanceof Registration) {
             throw new \InvalidArgumentException('Expected a Registration instance.');
