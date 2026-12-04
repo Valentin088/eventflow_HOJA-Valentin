@@ -8,6 +8,7 @@ Ce document regroupe l'ensemble des explications techniques et des réponses aux
 3. [Ticket 2 — Paiement Stripe Checkout et webhook signé](#ticket-2--paiement-stripe-checkout-et-webhook-signé)
 4. [Ticket 3 — Billet PDF + QR code asynchrone et résilience](#ticket-3--billet-pdf--qr-code-asynchrone-et-résilience)
 5. [Ticket 4 (Option A, branche `ticket4`) — PWA de contrôle des billets](#ticket-4-option-a-branche-ticket4--pwa-de-contrôle-des-billets)
+6. [Robustesse — Sonde `/health` et scénarios de panne à démontrer à l'oral](#robustesse--sonde-health-et-scénarios-de-panne-à-démontrer-à-loral)
 
 ---
 
@@ -91,3 +92,29 @@ Implémentation : [`api/src/State/RegistrationProcessor.php`](api/src/State/Regi
 - **Caméra QR & HTTPS** : `TicketScanner` lit le flux vidéo via `getUserMedia` + `jsqr` (avec repli manuel UUID). Les navigateurs exigent **HTTPS** pour `getUserMedia`, sauf sur `localhost` (utiliser un tunnel HTTPS pour tester sur téléphone).
 - **Validation atomique (`POST /api/tickets/scan`)** : `TicketScanController` pose `LockMode::PESSIMISTIC_WRITE` sur `Registration` afin que deux scanners simultanés soient sérialisés : `200 valid` (1er scan), `409 already_used` avec `scannedAt` du 1er scan, `404 unknown`, ou `400 invalid` si `pending`.
 - **Mode hors-ligne** : sans réseau (`!navigator.onLine` ou statut HTTP `0`), les scans horodatés sont stockés dans `localStorage` (`eventflow.offlineScans`) puis resynchronisés séquentiellement au retour du réseau avec conservation du `scannedAt` d'origine.
+
+---
+
+## Robustesse — Sonde `/health` et scénarios de panne à démontrer à l'oral
+
+### 1. Sonde `GET /health` ([`HealthController`](api/src/Controller/HealthController.php) & [`HealthCheckService`](api/src/Service/HealthCheckService.php))
+- **Critiques (conditionnent `200` vs `503`)** :
+  - `database` : exécute `SELECT 1` via Doctrine DBAL (`PostgreSQL` ou `SQLite`).
+  - `rabbitmq` : si `MESSENGER_TRANSPORT_DSN` utilise `amqp://` ou `amqps://`, teste la connexion TCP vers `host:port` (timeout `1.5s`). En local/CI sans AMQP (`doctrine://`, `in-memory://`), retourne `skipped`.
+- **Informatifs (n'empêchent pas `200`)** :
+  - `mailer` : teste la joignabilité TCP SMTP si `MAILER_DSN` est en `smtp://` (`ok` ou `degraded`).
+  - `stripe` : vérifie la présence de `STRIPE_SECRET_KEY` et `STRIPE_WEBHOOK_SECRET` (`configured` ou `not_configured`), sans appeler l'API Stripe externe à chaque healthcheck.
+
+```bash
+curl -i http://localhost:8000/health
+```
+
+### 2. Scénarios de panne et commandes de démonstration
+
+| Service coupé | Simulation | Effet attendu | Rétablissement |
+|---|---|---|---|
+| **RabbitMQ** | `docker compose stop rabbitmq` | `GET /health` passe immédiatement en **HTTP `503`** (`checks.rabbitmq.status: "error"`). L'inscription gratuite reste validée grâce à `TicketDispatcher` (l'erreur est loguée sans annuler l'inscription) et le PDF reste téléchargeable depuis le front. | `docker compose start rabbitmq`<br>`docker compose exec api php bin/console app:tickets:dispatch-pending` |
+| **Worker Messenger** | `docker compose stop worker` | `GET /health` reste `200`. Les inscriptions répondent instantanément ; les messages `GenerateTicket` s'accumulent dans RabbitMQ (`http://localhost:15672`). | `docker compose start worker` (tous les billets en file sont envoyés vers Mailpit). |
+| **Mailpit (SMTP)** | `docker compose stop mailpit` | `GET /health` reste `200` avec `checks.mailer.status: "degraded"`. Le worker réessaie 3 fois (`2s → 6s → 18s`) puis dépose le message dans la file `failed`. | `docker compose start mailpit`<br>`docker compose exec api php bin/console messenger:failed:show`<br>`docker compose exec api php bin/console messenger:failed:retry --force` |
+| **Stripe API** | Clé `STRIPE_SECRET_KEY` vide/invalide ou coupure réseau | À l'inscription payante, `RegistrationProcessor` attrape `PaymentGatewayException`, supprime la réservation `pending`, libère la place sur l'événement et renvoie **HTTP `503`** lisible côté front. | Rétablir la clé de test dans `api/.env.local` puis réessayer l'inscription. |
+| **Abandon de paiement** | Fermer Stripe Checkout sans payer | La place est libérée soit automatiquement via le webhook `checkout.session.expired` (TTL `30 min`), soit par la commande de nettoyage. | `docker compose exec api php bin/console app:registrations:expire-pending --ttl-minutes=30` |
