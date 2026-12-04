@@ -32,3 +32,5 @@ when@test:
             public: true
         App\MessageHandler\GenerateTicketHandler:
             public: true
+        App\Service\HealthCheckService:
+            public: true

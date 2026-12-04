@@ -2,18 +2,28 @@
 
 namespace App\Controller;
 
+use App\Service\HealthCheckService;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Sonde de vie utilisée par Docker Compose et la CI.
- * Piste « robustesse » : vérifier aussi la base, RabbitMQ, Stripe... et renvoyer 503 si un service manque.
+ * Sonde de vie utilisée par Docker Compose, la CI et la démonstration de pannes.
  */
 final class HealthController
 {
+    public function __construct(private readonly HealthCheckService $healthCheckService)
+    {
+    }
+
     #[Route('/health', name: 'health', methods: ['GET'])]
     public function __invoke(): JsonResponse
     {
-        return new JsonResponse(['status' => 'ok']);
+        $result = $this->healthCheckService->check();
+
+        return new JsonResponse(
+            $result['payload'],
+            $result['healthy'] ? Response::HTTP_OK : Response::HTTP_SERVICE_UNAVAILABLE,
+        );
     }
 }
