@@ -9,6 +9,8 @@ use App\Payment\InvalidWebhookSignatureException;
 use App\Payment\PaymentGatewayInterface;
 use App\Payment\WebhookEvent;
 use App\Repository\RegistrationRepository;
+use App\Service\TicketDispatcher;
+use App\Service\TicketPdfGenerator;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -22,6 +24,8 @@ final class StripeWebhookController
         private readonly PaymentGatewayInterface $paymentGateway,
         private readonly EntityManagerInterface $em,
         private readonly RegistrationRepository $registrationRepository,
+        private readonly TicketPdfGenerator $pdfGenerator,
+        private readonly TicketDispatcher $ticketDispatcher,
     ) {
     }
 
@@ -37,6 +41,8 @@ final class StripeWebhookController
             return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
         }
 
+        $confirmedRegistration = null;
+
         $this->em->getConnection()->beginTransaction();
         try {
             $alreadyProcessed = null !== $this->em->find(ProcessedStripeEvent::class, $event->id);
@@ -49,7 +55,7 @@ final class StripeWebhookController
             $this->em->persist(new ProcessedStripeEvent($event->id, $event->type));
 
             if ('checkout.session.completed' === $event->type) {
-                $this->handleCheckoutCompleted($event);
+                $confirmedRegistration = $this->handleCheckoutCompleted($event);
             } elseif ('checkout.session.expired' === $event->type) {
                 $this->handleCheckoutExpired($event);
             }
@@ -61,19 +67,28 @@ final class StripeWebhookController
             throw $e;
         }
 
+        if ($confirmedRegistration instanceof Registration) {
+            $this->ticketDispatcher->dispatch($confirmedRegistration);
+        }
+
         return new JsonResponse(['status' => 'ok']);
     }
 
-    private function handleCheckoutCompleted(WebhookEvent $event): void
+    private function handleCheckoutCompleted(WebhookEvent $event): ?Registration
     {
         $registration = $this->findTargetRegistration($event);
         if (!$registration instanceof Registration) {
-            return;
+            return null;
         }
 
         if (Registration::STATUT_PENDING === $registration->getStatut()) {
             $registration->setStatut(Registration::STATUT_CONFIRMED);
+            $this->pdfGenerator->ensureTicketCode($registration);
+
+            return $registration;
         }
+
+        return null;
     }
 
     private function handleCheckoutExpired(WebhookEvent $event): void

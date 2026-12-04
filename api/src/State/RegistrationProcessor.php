@@ -9,6 +9,8 @@ use App\Entity\Registration;
 use App\Payment\PaymentGatewayException;
 use App\Payment\PaymentGatewayInterface;
 use App\Repository\RegistrationRepository;
+use App\Service\TicketDispatcher;
+use App\Service\TicketPdfGenerator;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -28,6 +30,8 @@ final class RegistrationProcessor implements ProcessorInterface
         #[Autowire('%env(FRONT_URL)%')]
         private readonly string $frontUrl,
         private readonly LoggerInterface $logger,
+        private readonly TicketPdfGenerator $pdfGenerator,
+        private readonly TicketDispatcher $ticketDispatcher,
     ) {
     }
 
@@ -83,6 +87,9 @@ final class RegistrationProcessor implements ProcessorInterface
             $data->setEvent($lockedEvent);
             $data->setRegisteredAt(new \DateTimeImmutable());
             $data->setStatut($isPaid ? Registration::STATUT_PENDING : Registration::STATUT_CONFIRMED);
+            if (!$isPaid) {
+                $this->pdfGenerator->ensureTicketCode($data);
+            }
             $this->em->persist($data);
 
             $this->em->flush();
@@ -90,6 +97,10 @@ final class RegistrationProcessor implements ProcessorInterface
         } catch (\Throwable $e) {
             $this->em->getConnection()->rollBack();
             throw $e;
+        }
+
+        if (!$isPaid) {
+            $this->ticketDispatcher->dispatch($data);
         }
 
         if ($isPaid) {
