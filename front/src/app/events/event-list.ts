@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
-import { EventItem, EventService, Registration } from './event.service';
+import { EventItem, EventService } from './event.service';
 
 @Component({
   selector: 'app-event-list',
