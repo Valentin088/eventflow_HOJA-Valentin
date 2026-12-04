@@ -6,7 +6,7 @@ name: CI
 
 on:
   push:
-    branches: [main, sqlite, ticket0, ticket1, ticket2, ticket3]
+    branches: [main, sqlite, ticket0, ticket1, ticket2, ticket3, ticket4]
   pull_request:
 
 concurrency:
