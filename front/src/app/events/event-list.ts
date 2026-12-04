@@ -8,8 +8,12 @@ import { EventItem, EventService } from './event.service';
   template: `
     <h1>Événements à venir</h1>
 
-    @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
+    @if (actionError()) {
+      <p class="error" role="alert">{{ actionError() }}</p>
+    }
+
+    @if (loadError()) {
+      <p class="error" role="alert">{{ loadError() }}</p>
     } @else if (events() === null) {
       <p>Chargement…</p>
     } @else {
@@ -18,8 +22,30 @@ import { EventItem, EventService } from './event.service';
           <li class="card">
             <h2>{{ event.title }}</h2>
             <p>{{ event.startsAt | date: 'EEEE d MMMM y, HH:mm' }} · {{ event.location }}</p>
-            <p class="muted">Jauge : {{ event.capacity }} places</p>
-            <!-- Ticket 1 : bouton « S'inscrire » + places restantes -->
+            <p class="muted">
+              {{ event.placesRestantes }} place(s) restante(s) sur {{ event.capacity }}
+            </p>
+
+            @if (userRegisteredIds().has(event.id)) {
+              <button
+                class="btn cancel"
+                [disabled]="isRegistering(event.id)"
+                (click)="onUnregister(event.id)"
+              >
+                Annuler mon inscription
+              </button>
+              <span class="badge inscribed">Inscrit</span>
+            } @else if (event.placesRestantes <= 0) {
+              <span class="badge full">Complet</span>
+            } @else {
+              <button
+                class="btn register"
+                [disabled]="isRegistering(event.id)"
+                (click)="onRegister(event.id)"
+              >
+                S'inscrire
+              </button>
+            }
           </li>
         } @empty {
           <li>Aucun événement pour le moment.</li>
@@ -30,15 +56,153 @@ import { EventItem, EventService } from './event.service';
 })
 export class EventList {
   protected readonly events = signal<EventItem[] | null>(null);
-  protected readonly error = signal<string | null>(null);
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly actionError = signal<string | null>(null);
+
+  private readonly eventService = inject(EventService);
+
+  private readonly registeredIds = signal<Set<number>>(new Set());
+  protected readonly userRegisteredIds = this.registeredIds.asReadonly();
+
+  private readonly pendingIds = signal<Set<number>>(new Set());
 
   constructor() {
-    inject(EventService)
-      .list()
-      .subscribe({
-        next: (events) => this.events.set(events),
-        error: () =>
-          this.error.set("Impossible de charger les événements. L'API est-elle démarrée ?"),
-      });
+    this.loadEvents();
+    this.loadMyRegistrations();
+  }
+
+  private loadEvents(): void {
+    this.eventService.list().subscribe({
+      next: (events) => {
+        this.loadError.set(null);
+        this.events.set(events);
+      },
+      error: () =>
+        this.loadError.set("Impossible de charger les événements. L'API est-elle démarrée ?"),
+    });
+  }
+
+  private loadMyRegistrations(): void {
+    this.eventService.me().subscribe({
+      next: (registrations) => {
+        const ids = new Set(
+          registrations
+            .map((r) => Number(r.event.split('/').pop()))
+            .filter((id) => !Number.isNaN(id)),
+        );
+        this.registeredIds.set(ids);
+      },
+      error: () => {
+        this.registeredIds.set(new Set());
+      },
+    });
+  }
+
+  protected isRegistering(id: number): boolean {
+    return this.pendingIds().has(id);
+  }
+
+  private startPending(eventId: number): void {
+    this.pendingIds.update((ids) => new Set([...ids, eventId]));
+  }
+
+  private stopPending(eventId: number): void {
+    this.pendingIds.update((ids) => {
+      const next = new Set(ids);
+      next.delete(eventId);
+      return next;
+    });
+  }
+
+  onRegister(eventId: number): void {
+    if (this.isRegistering(eventId)) return;
+    this.actionError.set(null);
+    this.startPending(eventId);
+
+    this.eventService.register(eventId).subscribe({
+      next: () => {
+        this.stopPending(eventId);
+        this.registeredIds.update((ids) => new Set([...ids, eventId]));
+        this.events.update((current) =>
+          current
+            ? current.map((e) =>
+                e.id === eventId
+                  ? { ...e, placesRestantes: Math.max(0, e.placesRestantes - 1) }
+                  : e,
+              )
+            : current,
+        );
+      },
+      error: (err) => {
+        this.stopPending(eventId);
+        this.actionError.set(this.extractErrorMessage(err) ?? "Impossible de s'inscrire.");
+        this.loadEvents();
+      },
+    });
+  }
+
+  onUnregister(eventId: number): void {
+    if (this.isRegistering(eventId)) return;
+    this.actionError.set(null);
+    this.startPending(eventId);
+
+    this.eventService.me().subscribe({
+      next: (registrations) => {
+        const reg = registrations.find((r) => Number(r.event.split('/').pop()) === eventId);
+        if (!reg) {
+          this.stopPending(eventId);
+          this.loadMyRegistrations();
+          return;
+        }
+        this.eventService.unregister(reg.id).subscribe({
+          next: () => {
+            this.stopPending(eventId);
+            this.registeredIds.update((ids) => {
+              const next = new Set(ids);
+              next.delete(eventId);
+              return next;
+            });
+            this.events.update((current) =>
+              current
+                ? current.map((e) =>
+                    e.id === eventId ? { ...e, placesRestantes: e.placesRestantes + 1 } : e,
+                  )
+                : current,
+            );
+          },
+          error: (err) => {
+            this.stopPending(eventId);
+            this.actionError.set(
+              this.extractErrorMessage(err) ?? "Impossible d'annuler l'inscription.",
+            );
+          },
+        });
+      },
+      error: () => {
+        this.stopPending(eventId);
+        this.actionError.set("Impossible d'annuler l'inscription.");
+      },
+    });
+  }
+
+  private extractErrorMessage(err: unknown): string | null {
+    if (err && typeof err === 'object' && 'error' in err) {
+      const e = err as {
+        error?: {
+          detail?: string;
+          description?: string;
+          message?: string;
+          ['hydra:description']?: string;
+        };
+      };
+      return (
+        e.error?.detail ??
+        e.error?.description ??
+        e.error?.['hydra:description'] ??
+        e.error?.message ??
+        null
+      );
+    }
+    return null;
   }
 }
