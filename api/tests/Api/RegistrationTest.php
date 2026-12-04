@@ -70,7 +70,7 @@ final class RegistrationTest extends ApiTestCase
 
         $this->assertResponseStatusCodeSame(400);
         $this->assertJsonContains([
-            'title' => 'La jauge de cet événement est atteinte. Inscription refusée.',
+            'detail' => 'La jauge de cet événement est atteinte. Inscription refusée.',
         ]);
     }
 
@@ -96,7 +96,7 @@ final class RegistrationTest extends ApiTestCase
 
         $this->assertResponseStatusCodeSame(400);
         $this->assertJsonContains([
-            'title' => 'Vous êtes déjà inscrit à cet événement.',
+            'detail' => 'Vous êtes déjà inscrit à cet événement.',
         ]);
     }
 
@@ -120,7 +120,7 @@ final class RegistrationTest extends ApiTestCase
 
         $this->assertResponseStatusCodeSame(400);
         $this->assertJsonContains([
-            'title' => 'Cet événement est déjà passé. Vous ne pouvez pas vous inscrire.',
+            'detail' => 'Cet événement est déjà passé. Vous ne pouvez pas vous inscrire.',
         ]);
     }
 
@@ -177,16 +177,6 @@ final class RegistrationTest extends ApiTestCase
     /* ------------------------------------------------------------------ */
     /* Helpers                                                            */
     /* ------------------------------------------------------------------ */
-
-    private function createUser(string $email): User
-    {
-        $user = new User($email);
-        $user->setPassword('hash');
-        $this->em->persist($user);
-        $this->em->flush();
-
-        return $user;
-    }
 
     private function createRegistration(User $user, Event $event): Registration
     {
