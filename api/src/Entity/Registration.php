@@ -27,7 +27,7 @@ use Symfony\Component\Serializer\Annotation\Groups;
             normalizationContext: ['groups' => ['registration:read']],
         ),
         new Delete(
-            security: "is_granted('ROLE_USER') and object.user === user",
+            security: "is_granted('ROLE_USER') and object.getUser() === user",
         ),
     ],
 )]
