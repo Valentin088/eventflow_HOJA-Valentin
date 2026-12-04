@@ -25,13 +25,13 @@ final class RegistrationTest extends ApiTestCase
 
         $client = $this->createAuthenticatedClient('alice@eventflow.test');
         $client->request('POST', '/api/registrations', [
-            'json' => ['event' => '/api/events/' . $event->getId(), 'statut' => 'confirmed'],
+            'json' => ['event' => '/api/events/'.$event->getId(), 'statut' => 'confirmed'],
             'headers' => ['Content-Type' => 'application/ld+json'],
         ]);
 
         $this->assertResponseStatusCodeSame(201);
         $this->assertJsonContains([
-            'event' => '/api/events/' . $event->getId(),
+            'event' => '/api/events/'.$event->getId(),
             'statut' => 'confirmed',
         ]);
 
@@ -64,7 +64,7 @@ final class RegistrationTest extends ApiTestCase
         // Carol tente de s'inscrire : doit être refusé
         $client = $this->createAuthenticatedClient('carol@eventflow.test');
         $client->request('POST', '/api/registrations', [
-            'json' => ['event' => '/api/events/' . $event->getId(), 'statut' => 'confirmed'],
+            'json' => ['event' => '/api/events/'.$event->getId(), 'statut' => 'confirmed'],
             'headers' => ['Content-Type' => 'application/ld+json'],
         ]);
 
@@ -90,7 +90,7 @@ final class RegistrationTest extends ApiTestCase
 
         $client = $this->createAuthenticatedClient('alice@eventflow.test');
         $client->request('POST', '/api/registrations', [
-            'json' => ['event' => '/api/events/' . $event->getId(), 'statut' => 'confirmed'],
+            'json' => ['event' => '/api/events/'.$event->getId(), 'statut' => 'confirmed'],
             'headers' => ['Content-Type' => 'application/ld+json'],
         ]);
 
@@ -114,7 +114,7 @@ final class RegistrationTest extends ApiTestCase
 
         $client = $this->createAuthenticatedClient('alice@eventflow.test');
         $client->request('POST', '/api/registrations', [
-            'json' => ['event' => '/api/events/' . $event->getId(), 'statut' => 'confirmed'],
+            'json' => ['event' => '/api/events/'.$event->getId(), 'statut' => 'confirmed'],
             'headers' => ['Content-Type' => 'application/ld+json'],
         ]);
 
@@ -164,7 +164,7 @@ final class RegistrationTest extends ApiTestCase
         $registration = $this->createRegistration($alice, $event);
 
         $client = $this->createAuthenticatedClient('alice@eventflow.test');
-        $client->request('DELETE', '/api/registrations/' . $registration->getId());
+        $client->request('DELETE', '/api/registrations/'.$registration->getId());
 
         $this->assertResponseStatusCodeSame(204);
 
@@ -175,7 +175,7 @@ final class RegistrationTest extends ApiTestCase
     }
 
     /* ------------------------------------------------------------------ */
-    /* Helpers                                                            */
+    /* Helpers */
     /* ------------------------------------------------------------------ */
 
     private function createRegistration(User $user, Event $event): Registration
@@ -190,5 +190,4 @@ final class RegistrationTest extends ApiTestCase
 
         return $registration;
     }
-
 }

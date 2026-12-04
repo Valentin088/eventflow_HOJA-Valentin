@@ -11,7 +11,9 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 
 final class RegistrationOwnerExtension implements QueryCollectionExtensionInterface
 {
-    public function __construct(private readonly TokenStorageInterface $tokenStorage) {}
+    public function __construct(private readonly TokenStorageInterface $tokenStorage)
+    {
+    }
 
     public function applyToCollection(
         QueryBuilder $queryBuilder,
@@ -20,7 +22,7 @@ final class RegistrationOwnerExtension implements QueryCollectionExtensionInterf
         ?Operation $operation = null,
         array $context = [],
     ): void {
-        if ($resourceClass !== Registration::class) {
+        if (Registration::class !== $resourceClass) {
             return;
         }
 
