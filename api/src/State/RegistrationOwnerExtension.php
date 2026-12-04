@@ -1,0 +1,35 @@
+<?php
+
+namespace App\State;
+
+use ApiPlatform\Doctrine\Orm\Extension\QueryCollectionExtensionInterface;
+use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
+use App\Entity\Registration;
+use Doctrine\ORM\QueryBuilder;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+
+final class RegistrationOwnerExtension implements QueryCollectionExtensionInterface
+{
+    public function __construct(private readonly TokenStorageInterface $tokenStorage) {}
+
+    public function applyToCollection(
+        QueryBuilder $queryBuilder,
+        QueryNameGeneratorInterface $queryNameGenerator,
+        string $resourceClass,
+        string $operationName = null,
+        array $context = [],
+    ): void {
+        if ($resourceClass !== Registration::class) {
+            return;
+        }
+
+        $user = $this->tokenStorage->getToken()?->getUser();
+        if (!$user) {
+            return;
+        }
+
+        $rootAlias = $queryBuilder->getRootAliases()[0];
+        $queryBuilder->andWhere("$rootAlias.user = :user");
+        $queryBuilder->setParameter('user', $user);
+    }
+}

@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Entity;
+
+use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Delete;
+use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\Post;
+use App\Repository\RegistrationRepository;
+use App\State\RegistrationProcessor;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Serializer\Annotation\Groups;
+
+#[ORM\Entity(repositoryClass: RegistrationRepository::class)]
+#[ORM\Table(name: 'registration')]
+#[ORM\UniqueConstraint(name: 'unique_user_event', columns: ['user_id', 'event_id'])]
+#[ApiResource(
+    operations: [
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            normalizationContext: ['groups' => ['registration:read']],
+        ),
+        new Post(
+            security: "is_granted('ROLE_USER')",
+            processor: RegistrationProcessor::class,
+            denormalizationContext: ['groups' => ['registration:write']],
+            normalizationContext: ['groups' => ['registration:read']],
+        ),
+        new Delete(
+            security: "is_granted('ROLE_USER') and object.user === user",
+        ),
+    ],
+)]
+class Registration
+{
+    public const STATUT_CONFIRMED = 'confirmed';
+    public const STATUT_PENDING = 'pending';
+
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    #[Groups(['registration:read'])]
+    private ?int $id = null;
+
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'registrations')]
+    #[ORM\JoinColumn(nullable: false)]
+    #[Groups(['registration:read', 'registration:write'])]
+    private ?User $user = null;
+
+    #[ORM\ManyToOne(targetEntity: Event::class, inversedBy: 'registrations')]
+    #[ORM\JoinColumn(nullable: false)]
+    #[Groups(['registration:read', 'registration:write'])]
+    private ?Event $event = null;
+
+    #[ORM\Column]
+    #[Groups(['registration:read'])]
+    private ?\DateTimeImmutable $registeredAt = null;
+
+    #[ORM\Column(length: 20)]
+    #[Groups(['registration:read', 'registration:write'])]
+    private string $statut = self::STATUT_CONFIRMED;
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function getUser(): ?User
+    {
+        return $this->user;
+    }
+
+    public function setUser(?User $user): static
+    {
+        $this->user = $user;
+
+        return $this;
+    }
+
+    public function getEvent(): ?Event
+    {
+        return $this->event;
+    }
+
+    public function setEvent(?Event $event): static
+    {
+        $this->event = $event;
+
+        return $this;
+    }
+
+    public function getRegisteredAt(): ?\DateTimeImmutable
+    {
+        return $this->registeredAt;
+    }
+
+    public function setRegisteredAt(\DateTimeImmutable $registeredAt): static
+    {
+        $this->registeredAt = $registeredAt;
+
+        return $this;
+    }
+
+    public function getStatut(): string
+    {
+        return $this->statut;
+    }
+
+    public function setStatut(string $statut): static
+    {
+        $this->statut = $statut;
+
+        return $this;
+    }
+}
