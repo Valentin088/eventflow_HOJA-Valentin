@@ -21,6 +21,8 @@ export interface Registration {
   statut: string;
   registeredAt: string;
   checkoutUrl?: string | null;
+  ticketCode?: string | null;
+  ticketSentAt?: string | null;
 }
 
 /** Collection au format JSON-LD / Hydra renvoyée par API Platform. */
@@ -56,5 +58,12 @@ export class EventService {
     return this.http
       .get<HydraCollection<Registration>>('/api/registrations')
       .pipe(map((collection) => collection.member));
+  }
+
+  /** Télécharge le billet PDF d'une inscription confirmée. */
+  downloadTicket(registrationId: number): Observable<Blob> {
+    return this.http.get(`/api/registrations/${registrationId}/ticket`, {
+      responseType: 'blob',
+    });
   }
 }

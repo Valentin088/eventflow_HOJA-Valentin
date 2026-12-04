@@ -24,6 +24,11 @@ services:
 
 when@test:
     services:
+        _defaults:
+            autowire: true
+            autoconfigure: true
         App\Payment\PaymentGatewayInterface:
             alias: App\Payment\StripePaymentGateway
+            public: true
+        App\MessageHandler\GenerateTicketHandler:
             public: true

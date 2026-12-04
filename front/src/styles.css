@@ -257,6 +257,26 @@ button:disabled {
   box-shadow: none;
 }
 
+.card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.btn-ticket {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: #c7d2fe;
+  font-size: 0.85rem;
+  padding: 0.5rem 0.8rem;
+}
+
+.btn-ticket:hover:not(:disabled) {
+  background: #e0e7ff;
+  box-shadow: none;
+}
+
 /* Login showcase */
 .auth-layout {
   display: grid;

@@ -41,4 +41,15 @@ class RegistrationRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+    /** @return list<Registration> */
+    public function findConfirmedWithoutSentTicket(): array
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.statut = :statut')
+            ->andWhere('r.ticketSentAt IS NULL')
+            ->setParameter('statut', Registration::STATUT_CONFIRMED)
+            ->getQuery()
+            ->getResult();
+    }
 }
