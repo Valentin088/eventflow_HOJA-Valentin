@@ -25,6 +25,10 @@ export class AuthService {
   readonly isAuthenticated = computed(() => this.payload() !== null);
   readonly email = computed(() => this.payload()?.username ?? null);
   readonly isAdmin = computed(() => this.payload()?.roles.includes('ROLE_ADMIN') ?? false);
+  readonly isScanner = computed(() => {
+    const roles = this.payload()?.roles ?? [];
+    return roles.includes('ROLE_SCANNER') || roles.includes('ROLE_ADMIN');
+  });
 
   login(email: string, password: string): Observable<{ token: string }> {
     return this.http
