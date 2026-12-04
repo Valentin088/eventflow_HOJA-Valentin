@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { EventItem, EventService, Registration } from './event.service';
 
-type EventFilter = 'all' | 'registered' | 'free' | 'paid' | 'available';
+type EventFilter = 'all' | 'registered' | 'free' | 'paid' | 'available' | 'full';
 
 @Component({
   selector: 'app-event-list',
@@ -137,6 +137,14 @@ type EventFilter = 'all' | 'registered' | 'free' | 'paid' | 'available';
             (click)="activeFilter.set('available')"
           >
             Places dispo
+          </button>
+          <button
+            type="button"
+            class="filter-chip"
+            [class.active]="activeFilter() === 'full'"
+            (click)="activeFilter.set('full')"
+          >
+            Complets
           </button>
         </div>
       </div>
@@ -321,6 +329,9 @@ export class EventList {
       }
       if (filter === 'available') {
         return event.placesRestantes > 0;
+      }
+      if (filter === 'full') {
+        return event.placesRestantes <= 0;
       }
       return true;
     });

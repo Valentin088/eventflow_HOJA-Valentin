@@ -178,7 +178,7 @@ describe('EventList', () => {
           startsAt: '2030-02-01T20:00:00+00:00',
           location: 'Amphi A',
           capacity: 100,
-          placesRestantes: 50,
+          placesRestantes: 0,
           price: 1500,
         },
       ],
@@ -197,7 +197,17 @@ describe('EventList', () => {
     paidButton.click();
     fixture.detectChanges();
 
-    const cards = el.querySelectorAll('.card');
+    let cards = el.querySelectorAll('.card');
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('Concert étudiant');
+
+    const fullButton = Array.from(el.querySelectorAll('.filter-chip')).find((b) =>
+      b.textContent?.includes('Complets'),
+    ) as HTMLButtonElement;
+    fullButton.click();
+    fixture.detectChanges();
+
+    cards = el.querySelectorAll('.card');
     expect(cards.length).toBe(1);
     expect(cards[0].textContent).toContain('Concert étudiant');
   });
