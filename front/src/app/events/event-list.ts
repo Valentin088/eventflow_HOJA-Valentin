@@ -1,72 +1,249 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { EventItem, EventService, Registration } from './event.service';
+
+type EventFilter = 'all' | 'registered' | 'free' | 'paid' | 'available';
 
 @Component({
   selector: 'app-event-list',
   imports: [DatePipe],
   template: `
-    <h1>Événements à venir</h1>
+    <div class="page-header">
+      <div>
+        <h1>Événements à venir</h1>
+        <p class="page-subtitle">
+          Réservez votre place en un clic — jauge en direct et paiement sécurisé Stripe.
+        </p>
+      </div>
+
+      @if (events(); as list) {
+        <div class="stats-strip" aria-label="Statistiques des événements">
+          <div class="stat-card">
+            <span class="stat-value">{{ list.length }}</span>
+            <span class="stat-label">Événement(s)</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value">{{ registrationsByEvent().size }}</span>
+            <span class="stat-label">Mes inscriptions</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value">{{ totalPlacesOpen() }}</span>
+            <span class="stat-label">Places ouvertes</span>
+          </div>
+        </div>
+      }
+    </div>
 
     @if (paymentMessage()) {
-      <p class="notice" [class.success]="paymentStatus() === 'success'" role="status">
-        {{ paymentMessage() }}
-      </p>
+      <div class="banner notice" [class.success]="paymentStatus() === 'success'" role="status">
+        <span class="banner-content">{{ paymentMessage() }}</span>
+        <button
+          type="button"
+          class="banner-dismiss"
+          aria-label="Fermer le message"
+          (click)="dismissPaymentMessage()"
+        >
+          ×
+        </button>
+      </div>
     }
 
     @if (actionError()) {
-      <p class="error" role="alert">{{ actionError() }}</p>
+      <div class="banner error" role="alert">
+        <span class="banner-content">{{ actionError() }}</span>
+        <button
+          type="button"
+          class="banner-dismiss"
+          aria-label="Fermer l'alerte"
+          (click)="actionError.set(null)"
+        >
+          ×
+        </button>
+      </div>
     }
 
     @if (loadError()) {
-      <p class="error" role="alert">{{ loadError() }}</p>
+      <div class="banner error" role="alert">
+        <span class="banner-content">{{ loadError() }}</span>
+      </div>
     } @else if (events() === null) {
-      <p>Chargement…</p>
+      <div class="cards" aria-busy="true" aria-label="Chargement des événements">
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+      </div>
     } @else {
+      <div class="toolbar">
+        <div class="search-box">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            width="16"
+            height="16"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path stroke-linecap="round" d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="search"
+            aria-label="Rechercher un événement"
+            placeholder="Rechercher un titre ou un lieu…"
+            [value]="searchQuery()"
+            (input)="onSearchInput($event)"
+          />
+        </div>
+
+        <div class="filter-pills" role="group" aria-label="Filtrer les événements">
+          <button
+            type="button"
+            class="filter-chip"
+            [class.active]="activeFilter() === 'all'"
+            (click)="activeFilter.set('all')"
+          >
+            Tous
+          </button>
+          <button
+            type="button"
+            class="filter-chip"
+            [class.active]="activeFilter() === 'registered'"
+            (click)="activeFilter.set('registered')"
+          >
+            Mes inscriptions
+          </button>
+          <button
+            type="button"
+            class="filter-chip"
+            [class.active]="activeFilter() === 'free'"
+            (click)="activeFilter.set('free')"
+          >
+            Gratuits
+          </button>
+          <button
+            type="button"
+            class="filter-chip"
+            [class.active]="activeFilter() === 'paid'"
+            (click)="activeFilter.set('paid')"
+          >
+            Payants
+          </button>
+          <button
+            type="button"
+            class="filter-chip"
+            [class.active]="activeFilter() === 'available'"
+            (click)="activeFilter.set('available')"
+          >
+            Places dispo
+          </button>
+        </div>
+      </div>
+
       <ul class="cards">
-        @for (event of events(); track event.id) {
+        @for (event of filteredEvents(); track event.id) {
           <li class="card">
+            <div class="card-top">
+              <span class="date-pill">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  width="13"
+                  height="13"
+                >
+                  <rect width="18" height="18" x="3" y="4" rx="2" />
+                  <path d="M16 2v4M8 2v4M3 10h18" />
+                </svg>
+                {{ event.startsAt | date: 'EEE d MMM · HH:mm' }}
+              </span>
+              <span class="price-pill" [class.free]="event.price <= 0">
+                {{ formatPrice(event.price) }}
+              </span>
+            </div>
+
             <h2>{{ event.title }}</h2>
-            <p>{{ event.startsAt | date: 'EEEE d MMMM y, HH:mm' }} · {{ event.location }}</p>
-            <p class="muted">
-              {{ formatPrice(event.price) }} · {{ event.placesRestantes }} place(s) restante(s) sur
-              {{ event.capacity }}
-            </p>
+
+            @if (event.description) {
+              <p class="card-desc">{{ event.description }}</p>
+            }
+
+            <div class="meta-row">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                width="15"
+                height="15"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z"
+                />
+                <circle cx="12" cy="11" r="2" />
+              </svg>
+              <span>{{ event.location }}</span>
+            </div>
+
+            <div class="capacity-block">
+              <div class="capacity-label">
+                <span>{{ event.placesRestantes }} place(s) restante(s)</span>
+                <span>Jauge : {{ event.capacity }}</span>
+              </div>
+              <div class="capacity-track" aria-hidden="true">
+                <div
+                  class="capacity-fill"
+                  [class.low]="isLowCapacity(event)"
+                  [class.empty]="event.placesRestantes <= 0"
+                  [style.width.%]="occupancyPercent(event)"
+                ></div>
+              </div>
+            </div>
 
             @let reg = registrationsByEvent().get(event.id);
-            @if (reg?.statut === 'confirmed') {
-              <button
-                class="btn cancel"
-                [disabled]="isRegistering(event.id)"
-                (click)="onUnregister(event.id)"
-              >
-                Annuler mon inscription
-              </button>
-              <span class="badge inscribed">Inscrit</span>
-            } @else if (reg?.statut === 'pending') {
-              <button
-                class="btn cancel"
-                [disabled]="isRegistering(event.id)"
-                (click)="onUnregister(event.id)"
-              >
-                Annuler le paiement en attente
-              </button>
-              <span class="badge pending">Paiement en attente</span>
-            } @else if (event.placesRestantes <= 0) {
-              <span class="badge full">Complet</span>
-            } @else {
-              <button
-                class="btn register"
-                [disabled]="isRegistering(event.id)"
-                (click)="onRegister(event.id)"
-              >
-                {{ event.price > 0 ? 'Payer et s’inscrire' : "S'inscrire" }}
-              </button>
-            }
+            <div class="card-footer">
+              @if (reg?.statut === 'confirmed') {
+                <span class="badge inscribed">Inscrit</span>
+                <button
+                  type="button"
+                  class="btn cancel"
+                  [disabled]="isRegistering(event.id)"
+                  (click)="onUnregister(event.id)"
+                >
+                  Annuler mon inscription
+                </button>
+              } @else if (reg?.statut === 'pending') {
+                <span class="badge pending">Paiement en attente</span>
+                <button
+                  type="button"
+                  class="btn cancel"
+                  [disabled]="isRegistering(event.id)"
+                  (click)="onUnregister(event.id)"
+                >
+                  Annuler l'attente
+                </button>
+              } @else if (event.placesRestantes <= 0) {
+                <span class="badge full">Complet</span>
+              } @else {
+                <button
+                  type="button"
+                  class="btn register"
+                  [disabled]="isRegistering(event.id)"
+                  (click)="onRegister(event.id)"
+                >
+                  {{ event.price > 0 ? 'Payer et s’inscrire' : "S'inscrire" }}
+                </button>
+              }
+            </div>
           </li>
         } @empty {
-          <li>Aucun événement pour le moment.</li>
+          <li class="empty-state">Aucun événement ne correspond à votre recherche.</li>
         }
       </ul>
     }
@@ -78,6 +255,8 @@ export class EventList {
   protected readonly actionError = signal<string | null>(null);
   protected readonly paymentStatus = signal<'success' | 'cancelled' | null>(null);
   protected readonly paymentMessage = signal<string | null>(null);
+  protected readonly searchQuery = signal('');
+  protected readonly activeFilter = signal<EventFilter>('all');
 
   private readonly eventService = inject(EventService);
   private readonly route = inject(ActivatedRoute);
@@ -85,10 +264,56 @@ export class EventList {
   protected readonly registrationsByEvent = signal<Map<number, Registration>>(new Map());
   private readonly pendingIds = signal<Set<number>>(new Set());
 
+  protected readonly totalPlacesOpen = computed(() => {
+    const list = this.events() ?? [];
+    return list.reduce((sum, e) => sum + Math.max(0, e.placesRestantes), 0);
+  });
+
+  protected readonly filteredEvents = computed(() => {
+    const list = this.events() ?? [];
+    const query = this.searchQuery().trim().toLowerCase();
+    const filter = this.activeFilter();
+    const regs = this.registrationsByEvent();
+
+    return list.filter((event) => {
+      if (query) {
+        const matchesTitle = event.title.toLowerCase().includes(query);
+        const matchesLocation = event.location.toLowerCase().includes(query);
+        if (!matchesTitle && !matchesLocation) {
+          return false;
+        }
+      }
+
+      if (filter === 'registered') {
+        return regs.has(event.id);
+      }
+      if (filter === 'free') {
+        return event.price <= 0;
+      }
+      if (filter === 'paid') {
+        return event.price > 0;
+      }
+      if (filter === 'available') {
+        return event.placesRestantes > 0;
+      }
+      return true;
+    });
+  });
+
   constructor() {
     this.handlePaymentReturn();
     this.loadEvents();
     this.loadMyRegistrations();
+  }
+
+  protected onSearchInput(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    this.searchQuery.set(target?.value ?? '');
+  }
+
+  protected dismissPaymentMessage(): void {
+    this.paymentMessage.set(null);
+    this.paymentStatus.set(null);
   }
 
   private handlePaymentReturn(): void {
@@ -111,6 +336,18 @@ export class EventList {
       return 'Gratuit';
     }
     return `${(priceInCents / 100).toFixed(2).replace('.', ',')} €`;
+  }
+
+  protected occupancyPercent(event: EventItem): number {
+    if (event.capacity <= 0) {
+      return 100;
+    }
+    const taken = Math.max(0, event.capacity - event.placesRestantes);
+    return Math.min(100, Math.round((taken / event.capacity) * 100));
+  }
+
+  protected isLowCapacity(event: EventItem): boolean {
+    return event.placesRestantes > 0 && event.placesRestantes / Math.max(1, event.capacity) <= 0.25;
   }
 
   private loadEvents(): void {

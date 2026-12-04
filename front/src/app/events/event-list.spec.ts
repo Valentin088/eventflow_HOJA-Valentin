@@ -153,4 +153,52 @@ describe('EventList', () => {
     const status = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
     expect(status?.textContent).toContain('Paiement enregistré');
   });
+
+  it('filtre les événements par recherche et par catégorie payant', async () => {
+    configure();
+    const fixture = TestBed.createComponent(EventList);
+    fixture.detectChanges();
+
+    http.expectOne('/api/events').flush({
+      member: [
+        {
+          id: 1,
+          title: 'Atelier vélo',
+          description: null,
+          startsAt: '2030-01-01T14:00:00+00:00',
+          location: 'Parking IUT',
+          capacity: 3,
+          placesRestantes: 2,
+          price: 0,
+        },
+        {
+          id: 2,
+          title: 'Concert étudiant',
+          description: null,
+          startsAt: '2030-02-01T20:00:00+00:00',
+          location: 'Amphi A',
+          capacity: 100,
+          placesRestantes: 50,
+          price: 1500,
+        },
+      ],
+      totalItems: 2,
+    });
+    http.expectOne('/api/registrations').flush({ member: [], totalItems: 0 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('.card').length).toBe(2);
+
+    const paidButton = Array.from(el.querySelectorAll('.filter-chip')).find((b) =>
+      b.textContent?.includes('Payants'),
+    ) as HTMLButtonElement;
+    paidButton.click();
+    fixture.detectChanges();
+
+    const cards = el.querySelectorAll('.card');
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('Concert étudiant');
+  });
 });

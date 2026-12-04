@@ -1,16 +1,53 @@
 <header class="topbar">
-  <a routerLink="/events" class="brand">EventFlow</a>
-  @if (auth.isAuthenticated()) {
-    <span class="muted"
-      >{{ auth.email() }}
-      @if (auth.isAdmin()) {
-        (admin)
-      }
-    </span>
-    <button type="button" (click)="logout()">Déconnexion</button>
-  }
+  <div class="topbar-inner">
+    <a routerLink="/events" class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M4 9V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4Z"
+          />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6" />
+        </svg>
+      </span>
+      <span class="brand-text">EventFlow</span>
+    </a>
+
+    @if (auth.isAuthenticated()) {
+      <div class="user-actions">
+        <div class="user-pill">
+          <span class="user-avatar" aria-hidden="true">
+            {{ (auth.email() ?? 'U').charAt(0).toUpperCase() }}
+          </span>
+          <span class="user-email">{{ auth.email() }}</span>
+          @if (auth.isAdmin()) {
+            <span class="role-pill">Admin</span>
+          }
+        </div>
+        <button type="button" class="btn-ghost" (click)="logout()">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            width="16"
+            height="16"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9"
+            />
+          </svg>
+          Déconnexion
+        </button>
+      </div>
+    }
+  </div>
 </header>
 
-<main>
+<main class="page-shell">
   <router-outlet />
 </main>
