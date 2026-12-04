@@ -201,4 +201,61 @@ describe('EventList', () => {
     expect(cards.length).toBe(1);
     expect(cards[0].textContent).toContain('Concert étudiant');
   });
+
+  it('télécharge le billet PDF pour une inscription confirmée', async () => {
+    configure();
+    const fixture = TestBed.createComponent(EventList);
+    const downloadSpy = vi
+      .spyOn(
+        fixture.componentInstance as unknown as {
+          triggerBlobDownload: (blob: Blob, filename: string) => void;
+        },
+        'triggerBlobDownload',
+      )
+      .mockImplementation(() => undefined);
+
+    fixture.detectChanges();
+
+    http.expectOne('/api/events').flush({
+      member: [
+        {
+          id: 1,
+          title: 'Atelier vélo',
+          description: null,
+          startsAt: '2030-01-01T14:00:00+00:00',
+          location: 'Parking IUT',
+          capacity: 3,
+          placesRestantes: 2,
+          price: 0,
+        },
+      ],
+      totalItems: 1,
+    });
+    http.expectOne('/api/registrations').flush({
+      member: [
+        {
+          id: 42,
+          event: '/api/events/1',
+          statut: 'confirmed',
+          registeredAt: '2030-01-01T10:00:00+00:00',
+          ticketCode: 'uuid-1234',
+        },
+      ],
+      totalItems: 1,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const ticketBtn = el.querySelector('button.btn-ticket') as HTMLButtonElement;
+    expect(ticketBtn).not.toBeNull();
+    ticketBtn.click();
+
+    const req = http.expectOne('/api/registrations/42/ticket');
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+
+    await fixture.whenStable();
+    expect(downloadSpy).toHaveBeenCalledWith(expect.any(Blob), 'billet-eventflow-42.pdf');
+  });
 });

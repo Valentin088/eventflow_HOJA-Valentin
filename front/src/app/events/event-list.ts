@@ -210,14 +210,39 @@ type EventFilter = 'all' | 'registered' | 'free' | 'paid' | 'available';
             <div class="card-footer">
               @if (reg?.statut === 'confirmed') {
                 <span class="badge inscribed">Inscrit</span>
-                <button
-                  type="button"
-                  class="btn cancel"
-                  [disabled]="isRegistering(event.id)"
-                  (click)="onUnregister(event.id)"
-                >
-                  Annuler mon inscription
-                </button>
+                <div class="card-actions">
+                  <button
+                    type="button"
+                    class="btn btn-ticket"
+                    [disabled]="isDownloading(reg!.id) || isRegistering(event.id)"
+                    (click)="onDownloadTicket(reg!.id)"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      width="15"
+                      height="15"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"
+                      />
+                    </svg>
+                    {{ isDownloading(reg!.id) ? 'Téléchargement…' : 'Billet PDF' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn cancel"
+                    [disabled]="isRegistering(event.id)"
+                    (click)="onUnregister(event.id)"
+                  >
+                    Annuler
+                  </button>
+                </div>
               } @else if (reg?.statut === 'pending') {
                 <span class="badge pending">Paiement en attente</span>
                 <button
@@ -263,6 +288,7 @@ export class EventList {
 
   protected readonly registrationsByEvent = signal<Map<number, Registration>>(new Map());
   private readonly pendingIds = signal<Set<number>>(new Set());
+  private readonly downloadingIds = signal<Set<number>>(new Set());
 
   protected readonly totalPlacesOpen = computed(() => {
     const list = this.events() ?? [];
@@ -383,6 +409,10 @@ export class EventList {
     return this.pendingIds().has(id);
   }
 
+  protected isDownloading(registrationId: number): boolean {
+    return this.downloadingIds().has(registrationId);
+  }
+
   private startPending(eventId: number): void {
     this.pendingIds.update((ids) => new Set([...ids, eventId]));
   }
@@ -472,6 +502,40 @@ export class EventList {
         this.actionError.set("Impossible d'annuler l'inscription.");
       },
     });
+  }
+
+  onDownloadTicket(registrationId: number): void {
+    if (this.isDownloading(registrationId)) return;
+    this.actionError.set(null);
+    this.downloadingIds.update((ids) => new Set([...ids, registrationId]));
+
+    this.eventService.downloadTicket(registrationId).subscribe({
+      next: (blob) => {
+        this.downloadingIds.update((ids) => {
+          const next = new Set(ids);
+          next.delete(registrationId);
+          return next;
+        });
+        this.triggerBlobDownload(blob, `billet-eventflow-${registrationId}.pdf`);
+      },
+      error: () => {
+        this.downloadingIds.update((ids) => {
+          const next = new Set(ids);
+          next.delete(registrationId);
+          return next;
+        });
+        this.actionError.set('Impossible de télécharger le billet PDF.');
+      },
+    });
+  }
+
+  protected triggerBlobDownload(blob: Blob, filename: string): void {
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(objectUrl);
   }
 
   protected redirectToUrl(url: string): void {
