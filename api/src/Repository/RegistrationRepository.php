@@ -17,12 +17,28 @@ class RegistrationRepository extends ServiceEntityRepository
         parent::__construct($registry, Registration::class);
     }
 
-    /** Compte les inscriptions occupant une place sur un événement. */
+    /** Compte les inscriptions occupant une place sur un événement (confirmées et en attente de paiement). */
     public function countActiveForEvent(Event $event): int
     {
-        return $this->count([
-            'event' => $event,
-            'statut' => Registration::STATUT_CONFIRMED,
-        ]);
+        return (int) $this->createQueryBuilder('r')
+            ->select('COUNT(r.id)')
+            ->andWhere('r.event = :event')
+            ->andWhere('r.statut IN (:statuts)')
+            ->setParameter('event', $event)
+            ->setParameter('statuts', [Registration::STATUT_CONFIRMED, Registration::STATUT_PENDING])
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /** @return list<Registration> */
+    public function findExpiredPending(\DateTimeImmutable $cutoff): array
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.statut = :statut')
+            ->andWhere('r.registeredAt < :cutoff')
+            ->setParameter('statut', Registration::STATUT_PENDING)
+            ->setParameter('cutoff', $cutoff)
+            ->getQuery()
+            ->getResult();
     }
 }
