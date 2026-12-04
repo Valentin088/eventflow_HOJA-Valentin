@@ -23,19 +23,14 @@ import { EventItem, EventService } from './event.service';
             </p>
 
             @if (userRegisteredIds().has(event.id)) {
-              <button
-                class="btn cancel"
-                (click)="onUnregister(event.id)"
-              >
+              <button class="btn cancel" (click)="onUnregister(event.id)">
                 Annuler mon inscription
               </button>
               <span class="badge inscribed">Inscrit</span>
             } @else if (event.placesRestantes <= 0) {
               <span class="badge full">Complet</span>
             } @else {
-              <button class="btn register" (click)="onRegister(event.id)">
-                S'inscrire
-              </button>
+              <button class="btn register" (click)="onRegister(event.id)">S'inscrire</button>
             }
           </li>
         } @empty {
@@ -160,7 +155,7 @@ export class EventList {
               next.delete(eventId);
               return next;
             });
-            this.error.set('Impossible d\'annuler l\'inscription.');
+            this.error.set("Impossible d'annuler l'inscription.");
           },
         });
       },
@@ -170,7 +165,7 @@ export class EventList {
           next.delete(eventId);
           return next;
         });
-        this.error.set('Impossible d\'annuler l\'inscription.');
+        this.error.set("Impossible d'annuler l'inscription.");
       },
     });
   }
