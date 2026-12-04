@@ -7,6 +7,7 @@ use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
 use App\Repository\RegistrationRepository;
+use App\State\RegistrationDeleteProcessor;
 use App\State\RegistrationProcessor;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Annotation\Groups;
@@ -28,6 +29,7 @@ use Symfony\Component\Serializer\Annotation\Groups;
         ),
         new Delete(
             security: "is_granted('ROLE_USER') and object.getUser() === user",
+            processor: RegistrationDeleteProcessor::class,
         ),
     ],
 )]
@@ -44,7 +46,7 @@ class Registration
 
     #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'registrations')]
     #[ORM\JoinColumn(nullable: false)]
-    #[Groups(['registration:read', 'registration:write'])]
+    #[Groups(['registration:read'])]
     private ?User $user = null;
 
     #[ORM\ManyToOne(targetEntity: Event::class, inversedBy: 'registrations')]
@@ -57,7 +59,7 @@ class Registration
     private ?\DateTimeImmutable $registeredAt = null;
 
     #[ORM\Column(length: 20)]
-    #[Groups(['registration:read', 'registration:write'])]
+    #[Groups(['registration:read'])]
     private string $statut = self::STATUT_CONFIRMED;
 
     public function getId(): ?int

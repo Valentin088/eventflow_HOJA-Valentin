@@ -6,6 +6,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Event;
 use App\Entity\Registration;
+use App\Repository\RegistrationRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -17,6 +18,7 @@ final class RegistrationProcessor implements ProcessorInterface
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly TokenStorageInterface $tokenStorage,
+        private readonly RegistrationRepository $registrationRepository,
     ) {
     }
 
@@ -57,8 +59,7 @@ final class RegistrationProcessor implements ProcessorInterface
             }
 
             // Vérification : jauge non atteinte (inscriptions confirmées seulement)
-            $inscrits = $this->em->getRepository(Registration::class)
-                ->count(['event' => $lockedEvent, 'statut' => Registration::STATUT_CONFIRMED]);
+            $inscrits = $this->registrationRepository->countActiveForEvent($lockedEvent);
             if ($inscrits >= $lockedEvent->getCapacity()) {
                 throw new BadRequestHttpException('La jauge de cet événement est atteinte. Inscription refusée.');
             }
