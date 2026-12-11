@@ -180,6 +180,9 @@ import { AuthService } from '../core/auth.service';
     </section>
   `,
 })
+/**
+ * Page de connexion JWT avec bascule d'affichage du mot de passe et pré-remplissage des comptes démo.
+ */
 export class Login {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -202,6 +205,7 @@ export class Login {
     this.error.set(null);
   }
 
+  /** Soumet les identifiants puis redirige vers l'URL demandée avant connexion (ou /events par défaut). */
   submit(): void {
     const { email, password } = this.form.getRawValue();
     this.loading.set(true);

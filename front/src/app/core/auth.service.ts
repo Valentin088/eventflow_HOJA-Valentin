@@ -25,6 +25,7 @@ export class AuthService {
   readonly isAuthenticated = computed(() => this.payload() !== null);
   readonly email = computed(() => this.payload()?.username ?? null);
   readonly isAdmin = computed(() => this.payload()?.roles.includes('ROLE_ADMIN') ?? false);
+  /** Autorise l'accès à /scan pour ROLE_SCANNER et ROLE_ADMIN (miroir de la hiérarchie Symfony). */
   readonly isScanner = computed(() => {
     const roles = this.payload()?.roles ?? [];
     return roles.includes('ROLE_SCANNER') || roles.includes('ROLE_ADMIN');

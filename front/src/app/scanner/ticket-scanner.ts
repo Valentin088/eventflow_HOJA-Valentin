@@ -159,6 +159,10 @@ export interface OfflineScanItem {
     </div>
   `,
 })
+/**
+ * Page de contrôle QR (ROLE_SCANNER / ROLE_ADMIN) : lecture caméra via jsQR,
+ * saisie manuelle et file hors-ligne dans localStorage avec resynchronisation au retour réseau.
+ */
 export class TicketScanner {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
@@ -190,6 +194,7 @@ export class TicketScanner {
     };
     const onOffline = () => this.isOnline.set(false);
 
+    // Écoute les transitions réseau pour synchroniser automatiquement la file dès le retour en ligne.
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
 
@@ -266,6 +271,7 @@ export class TicketScanner {
           const decoded = jsQR(imageData.data, width, height);
           if (decoded?.data) {
             const now = Date.now();
+            // Anti-rebond de 3 s sur un même QR code afin d'éviter des appels HTTP en boucle à 60 FPS.
             if (decoded.data !== this.lastDecodedCode || now - this.lastDecodedAt > 3000) {
               this.lastDecodedCode = decoded.data;
               this.lastDecodedAt = now;
@@ -291,6 +297,7 @@ export class TicketScanner {
     const ticketCode = rawCode.trim();
     if (!ticketCode || this.scanning()) return;
 
+    // Capture l'horodatage exact du passage pour le conserver en cas de file hors-ligne.
     const scannedAt = new Date().toISOString();
     if (!this.isOnline()) {
       this.enqueueOffline(ticketCode, scannedAt);
@@ -328,6 +335,7 @@ export class TicketScanner {
     }
   }
 
+  /** Envoie la requête de validation ; si le réseau coupe (status 0), bascule automatiquement en file locale. */
   private async sendScanRequest(ticketCode: string, scannedAt?: string): Promise<ScanResponse> {
     const body = scannedAt ? { ticketCode, scannedAt } : { ticketCode };
     const response = await firstValueFrom(

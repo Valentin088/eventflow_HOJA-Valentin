@@ -282,6 +282,10 @@ type EventFilter = 'all' | 'registered' | 'free' | 'paid' | 'available' | 'full'
     }
   `,
 })
+/**
+ * Catalogue des événements : recherche, filtres, inscription (gratuite ou Stripe Checkout),
+ * annulation et téléchargement du billet PDF.
+ */
 export class EventList {
   protected readonly events = signal<EventItem[] | null>(null);
   protected readonly loadError = signal<string | null>(null);
@@ -353,6 +357,7 @@ export class EventList {
     this.paymentStatus.set(null);
   }
 
+  /** Affiche un bandeau informatif au retour de Stripe Checkout (la confirmation réelle vient du webhook). */
   private handlePaymentReturn(): void {
     const payment = this.route.snapshot.queryParamMap.get('payment');
     if (payment === 'success') {
@@ -459,6 +464,7 @@ export class EventList {
             : current,
         );
 
+        // Pour un événement payant, l'API renvoie l'URL Stripe Checkout vers laquelle rediriger.
         if (registration.checkoutUrl) {
           this.redirectToUrl(registration.checkoutUrl);
         }
@@ -466,6 +472,7 @@ export class EventList {
       error: (err) => {
         this.stopPending(eventId);
         this.actionError.set(this.extractErrorMessage(err) ?? "Impossible de s'inscrire.");
+        // Resynchronise la jauge en cas de refus concurrent (ex. dernière place prise entre-temps).
         this.loadEvents();
       },
     });
@@ -540,6 +547,7 @@ export class EventList {
     });
   }
 
+  /** Libère l'URL blob juste après le clic pour éviter toute fuite mémoire côté navigateur. */
   protected triggerBlobDownload(blob: Blob, filename: string): void {
     const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -553,6 +561,7 @@ export class EventList {
     window.location.assign(url);
   }
 
+  /** Extrait le message d'erreur métier depuis les réponses ProblemDetails RFC 7807 ou Hydra. */
   private extractErrorMessage(err: unknown): string | null {
     if (err && typeof err === 'object' && 'error' in err) {
       const e = err as {
