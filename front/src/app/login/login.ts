@@ -163,6 +163,13 @@ import { AuthService } from '../core/auth.service';
             <button
               type="button"
               class="demo-chip"
+              (click)="fillDemo('scanner@eventflow.test', 'password')"
+            >
+              Contrôleur (scanner&#64;eventflow.test)
+            </button>
+            <button
+              type="button"
+              class="demo-chip"
               (click)="fillDemo('admin@eventflow.test', 'password')"
             >
               Admin (admin&#64;eventflow.test)

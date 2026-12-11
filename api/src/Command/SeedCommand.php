@@ -27,6 +27,7 @@ final class SeedCommand
     {
         $users = [
             ['user@eventflow.test', []],
+            ['scanner@eventflow.test', ['ROLE_SCANNER']],
             ['admin@eventflow.test', ['ROLE_ADMIN']],
         ];
         foreach ($users as [$email, $roles]) {

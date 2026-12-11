@@ -73,6 +73,10 @@ class Registration
     #[Groups(['registration:read'])]
     private ?\DateTimeImmutable $ticketSentAt = null;
 
+    #[ORM\Column(nullable: true)]
+    #[Groups(['registration:read'])]
+    private ?\DateTimeImmutable $scannedAt = null;
+
     /** URL Stripe Checkout renvoyée à la création pour les événements payants (non persistée). */
     #[Groups(['registration:read'])]
     private ?string $checkoutUrl = null;
@@ -174,6 +178,18 @@ class Registration
     public function setTicketSentAt(?\DateTimeImmutable $ticketSentAt): static
     {
         $this->ticketSentAt = $ticketSentAt;
+
+        return $this;
+    }
+
+    public function getScannedAt(): ?\DateTimeImmutable
+    {
+        return $this->scannedAt;
+    }
+
+    public function setScannedAt(?\DateTimeImmutable $scannedAt): static
+    {
+        $this->scannedAt = $scannedAt;
 
         return $this;
     }

@@ -7,7 +7,7 @@ Ce document regroupe l'ensemble des explications techniques et des réponses aux
 2. [Ticket 1 — Inscription, concurrence SQL et jauge](#ticket-1--inscription-concurrence-sql-et-jauge)
 3. [Ticket 2 — Paiement Stripe Checkout et webhook signé](#ticket-2--paiement-stripe-checkout-et-webhook-signé)
 4. [Ticket 3 — Billet PDF + QR code asynchrone et résilience](#ticket-3--billet-pdf--qr-code-asynchrone-et-résilience)
-5. [Ticket 4 (Option A, branche `ticket4`) — PWA de contrôle des billets](#ticket-4-option-a-branche-ticket4--pwa-de-contrôle-des-billets)
+5. [Ticket 4 (Option A) — PWA de contrôle des billets](#ticket-4-option-a--pwa-de-contrôle-des-billets)
 6. [Robustesse — Sonde `/health` et scénarios de panne à démontrer à l'oral](#robustesse--sonde-health-et-scénarios-de-panne-à-démontrer-à-loral)
 
 ---
@@ -86,7 +86,7 @@ Implémentation : [`api/src/State/RegistrationProcessor.php`](api/src/State/Regi
 
 ---
 
-## Ticket 4 (Option A, branche `ticket4`) — PWA de contrôle des billets
+## Ticket 4 (Option A) — PWA de contrôle des billets
 
 - **PWA & sécurité d'accès** : `@angular/pwa` (`manifest.webmanifest`, `ngsw-config.json`, `provideServiceWorker` dans `app.config.ts`) rend l'application installable ; route `/scan` lazy-loadée protégée par `scannerGuard` (`isScanner()`) côté front et `#[IsGranted('ROLE_SCANNER')]` côté API (`role_hierarchy` inclut `ROLE_SCANNER` dans `ROLE_ADMIN`, compte démo `scanner@eventflow.test`).
 - **Caméra QR & HTTPS** : `TicketScanner` lit le flux vidéo via `getUserMedia` + `jsqr` (avec repli manuel UUID). Les navigateurs exigent **HTTPS** pour `getUserMedia`, sauf sur `localhost` (utiliser un tunnel HTTPS pour tester sur téléphone).

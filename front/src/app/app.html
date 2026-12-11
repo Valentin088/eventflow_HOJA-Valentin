@@ -15,6 +15,13 @@
     </a>
 
     @if (auth.isAuthenticated()) {
+      <nav class="nav-links" aria-label="Navigation principale">
+        <a routerLink="/events" routerLinkActive="active" class="nav-link">Événements</a>
+        @if (auth.isScanner()) {
+          <a routerLink="/scan" routerLinkActive="active" class="nav-link">Contrôle</a>
+        }
+      </nav>
+
       <div class="user-actions">
         <div class="user-pill">
           <span class="user-avatar" aria-hidden="true">
@@ -23,6 +30,8 @@
           <span class="user-email">{{ auth.email() }}</span>
           @if (auth.isAdmin()) {
             <span class="role-pill">Admin</span>
+          } @else if (auth.isScanner()) {
+            <span class="role-pill">Scanner</span>
           }
         </div>
         <button type="button" class="btn-ghost" (click)="logout()">
