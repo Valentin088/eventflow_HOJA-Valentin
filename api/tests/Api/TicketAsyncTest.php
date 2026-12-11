@@ -9,6 +9,7 @@ use App\MessageHandler\GenerateTicketHandler;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
+use Symfony\Component\Mime\Email;
 
 /**
  * Tests du ticket 3 : message async GenerateTicket, PDF + QR code, mail, idempotence et téléchargement sécurisé.
@@ -132,7 +133,10 @@ final class TicketAsyncTest extends ApiTestCase
 
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
-        $this->assertNotNull($email);
+        $this->assertInstanceOf(Email::class, $email);
+        if (!$email instanceof Email) {
+            throw new \LogicException('Instance Email attendue.');
+        }
         $this->assertEmailAddressContains($email, 'To', 'alice@eventflow.test');
         $this->assertEmailAttachmentCount($email, 1);
 
