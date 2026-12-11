@@ -9,6 +9,9 @@ use Stripe\StripeClient;
 use Stripe\Webhook;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
+/**
+ * Implémentation Stripe SDK de la passerelle de paiement et de validation des webhooks.
+ */
 final class StripePaymentGateway implements PaymentGatewayInterface
 {
     public function __construct(
@@ -54,6 +57,7 @@ final class StripePaymentGateway implements PaymentGatewayInterface
                     ],
                     'quantity' => 1,
                 ]],
+                // Session Checkout valable 30 min (alignée sur app:registrations:expire-pending).
                 'expires_at' => time() + 1800,
                 'success_url' => $successUrl,
                 'cancel_url' => $cancelUrl,
@@ -78,6 +82,7 @@ final class StripePaymentGateway implements PaymentGatewayInterface
             throw new InvalidWebhookSignatureException('Signature Stripe manquante ou secret non configuré.');
         }
 
+        // Webhook::constructEvent exige le corps brut exact pour vérifier la signature HMAC.
         try {
             $event = Webhook::constructEvent($payload, $signatureHeader, $this->webhookSecret);
         } catch (\UnexpectedValueException|SignatureVerificationException $e) {

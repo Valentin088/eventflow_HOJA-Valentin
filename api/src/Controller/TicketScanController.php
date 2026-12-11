@@ -44,6 +44,7 @@ final class TicketScanController
             ], Response::HTTP_BAD_REQUEST);
         }
 
+        // Pré-recherche par UUID avant de poser un verrou pessimiste uniquement sur la ligne cible.
         $candidate = $this->registrationRepository->findOneBy(['ticketCode' => $ticketCode]);
         if (!$candidate instanceof Registration || null === $candidate->getId()) {
             return new JsonResponse([
@@ -58,6 +59,7 @@ final class TicketScanController
 
         $this->em->getConnection()->beginTransaction();
         try {
+            // Sérialise deux scanners simultanés : le second attend le COMMIT et reçoit alors 409 already_used.
             /** @var Registration|null $locked */
             $locked = $this->em->find(Registration::class, $registrationId, LockMode::PESSIMISTIC_WRITE);
             if (!$locked instanceof Registration) {
@@ -118,6 +120,9 @@ final class TicketScanController
         }
     }
 
+    /**
+     * Valide un horodatage transmis après un scan hors-ligne en rejetant toute date future suspecte.
+     */
     private function parseOfflineTimestamp(mixed $raw): ?\DateTimeImmutable
     {
         if (!\is_string($raw) || '' === trim($raw)) {

@@ -26,6 +26,9 @@ final class HealthCheckService
     }
 
     /**
+     * Exécute l'ensemble des sondes : database et rabbitmq conditionnent le code HTTP 200 vs 503 ;
+     * mailer et stripe restent purement informatifs pour ne pas bloquer la stack ou la CI.
+     *
      * @return array{healthy: bool, payload: array<string, mixed>}
      */
     public function check(): array

@@ -11,6 +11,9 @@ use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Mime\Email;
 
+/**
+ * Traite de façon asynchrone les messages GenerateTicket (file RabbitMQ / worker).
+ */
 #[AsMessageHandler]
 final class GenerateTicketHandler
 {
@@ -44,6 +47,7 @@ final class GenerateTicketHandler
             return;
         }
 
+        // Persiste le ticketCode avant l'envoi pour qu'il reste téléchargeable même si le SMTP échoue.
         $ticketCode = $this->pdfGenerator->ensureTicketCode($registration);
         $this->em->flush();
 
@@ -68,6 +72,7 @@ final class GenerateTicketHandler
 
         $this->mailer->send($email);
 
+        // Horodate l'envoi une fois le mailer accepté pour éviter tout doublon lors d'un retry.
         $registration->setTicketSentAt(new \DateTimeImmutable());
         $this->em->flush();
     }

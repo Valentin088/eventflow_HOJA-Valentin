@@ -20,6 +20,10 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
+/**
+ * Gère la création d'une inscription : contrôle de jauge atomique, réservation payante Stripe
+ * et déclenchement asynchrone du billet pour les événements gratuits.
+ */
 final class RegistrationProcessor implements ProcessorInterface
 {
     public function __construct(
@@ -99,6 +103,7 @@ final class RegistrationProcessor implements ProcessorInterface
             throw $e;
         }
 
+        // L'appel RabbitMQ ou Stripe s'effectue hors transaction DB pour éviter de bloquer le verrou SQL.
         if (!$isPaid) {
             $this->ticketDispatcher->dispatch($data);
         }
@@ -117,6 +122,7 @@ final class RegistrationProcessor implements ProcessorInterface
                 $this->logger->warning('Création session Stripe Checkout impossible : '.$e->getMessage(), [
                     'registration_id' => $data->getId(),
                 ]);
+                // Restitue immédiatement la place réservée afin de ne pas bloquer la jauge en 503.
                 $this->releaseFailedPendingRegistration($data);
 
                 throw new ServiceUnavailableHttpException(null, 'Le service de paiement est momentanément indisponible. Veuillez réessayer plus tard.', $e);

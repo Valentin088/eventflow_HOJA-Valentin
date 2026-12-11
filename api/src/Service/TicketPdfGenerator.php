@@ -12,12 +12,18 @@ use Endroid\QrCode\Writer\SvgWriter;
 use Symfony\Component\Uid\Uuid;
 use Twig\Environment;
 
+/**
+ * Génère l'identifiant unique de billet (UUID v4) et le rendu PDF avec QR code.
+ */
 final class TicketPdfGenerator
 {
     public function __construct(private readonly Environment $twig)
     {
     }
 
+    /**
+     * Attribue un UUID v4 non devinable s'il n'existe pas encore et le retourne.
+     */
     public function ensureTicketCode(Registration $registration): string
     {
         $code = $registration->getTicketCode();
@@ -31,6 +37,12 @@ final class TicketPdfGenerator
         return $code;
     }
 
+    /**
+     * Rend le billet HTML Twig avec son QR code SVG intégré puis le convertit en PDF A4.
+     *
+     * @throws \LogicException   si l'inscription est incomplète
+     * @throws \RuntimeException si Dompdf produit un PDF vide
+     */
     public function generate(Registration $registration): string
     {
         $event = $registration->getEvent();
@@ -58,6 +70,7 @@ final class TicketPdfGenerator
             'qrDataUri' => $qrResult->getDataUri(),
         ]);
 
+        // Désactive le chargement de ressources distantes (SSRF) et garantit les accents UTF-8.
         $options = new Options();
         $options->set('defaultFont', 'DejaVu Sans');
         $options->set('isRemoteEnabled', false);

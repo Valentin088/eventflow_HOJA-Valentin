@@ -9,6 +9,9 @@ use App\Entity\Registration;
 use Doctrine\ORM\QueryBuilder;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
+/**
+ * Restreint automatiquement GET /api/registrations aux inscriptions de l'utilisateur connecté.
+ */
 final class RegistrationOwnerExtension implements QueryCollectionExtensionInterface
 {
     public function __construct(private readonly TokenStorageInterface $tokenStorage)

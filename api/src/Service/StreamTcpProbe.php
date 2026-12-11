@@ -2,6 +2,9 @@
 
 namespace App\Service;
 
+/**
+ * Sonde TCP légère sans dépendance réseau lourde, utilisée par HealthCheckService.
+ */
 final class StreamTcpProbe implements TcpProbeInterface
 {
     public function isReachable(string $host, int $port, float $timeoutSeconds = 1.5): bool

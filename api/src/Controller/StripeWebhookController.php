@@ -18,6 +18,9 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
+/**
+ * Reçoit les webhooks Stripe (sans JWT) pour confirmer ou libérer les inscriptions payantes.
+ */
 final class StripeWebhookController
 {
     public function __construct(
@@ -35,6 +38,7 @@ final class StripeWebhookController
         $payload = $request->getContent();
         $signature = (string) $request->headers->get('Stripe-Signature', '');
 
+        // Vérification HMAC Stripe avant toute lecture ou écriture en base (400 si signature invalide).
         try {
             $event = $this->paymentGateway->constructWebhookEvent($payload, $signature);
         } catch (InvalidWebhookSignatureException $e) {
@@ -45,6 +49,7 @@ final class StripeWebhookController
 
         $this->em->getConnection()->beginTransaction();
         try {
+            // Idempotence : ignore les événements déjà traités en cas de réessai Stripe.
             $alreadyProcessed = null !== $this->em->find(ProcessedStripeEvent::class, $event->id);
             if ($alreadyProcessed) {
                 $this->em->getConnection()->commit();
@@ -67,6 +72,7 @@ final class StripeWebhookController
             throw $e;
         }
 
+        // Dépose le message RabbitMQ après le commit pour que le worker voie le statut confirmed en base.
         if ($confirmedRegistration instanceof Registration) {
             $this->ticketDispatcher->dispatch($confirmedRegistration);
         }

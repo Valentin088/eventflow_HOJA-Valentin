@@ -16,6 +16,9 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
+/**
+ * Permet au participant connecté de télécharger son billet PDF depuis l'espace événements.
+ */
 final class TicketDownloadController
 {
     public function __construct(
@@ -34,6 +37,7 @@ final class TicketDownloadController
             throw new NotFoundHttpException('Inscription introuvable.');
         }
 
+        // Vérifie que l'utilisateur connecté est bien le titulaire de l'inscription (403 sinon).
         if (!$user instanceof User || $registration->getUser()?->getId() !== $user->getId()) {
             throw new AccessDeniedHttpException('Vous ne pouvez pas télécharger le billet d\'un autre participant.');
         }
@@ -42,6 +46,7 @@ final class TicketDownloadController
             throw new BadRequestHttpException('Le billet n\'est disponible qu\'après confirmation du paiement.');
         }
 
+        // Génère et persiste un ticketCode à la volée si le worker asynchrone ne l'a pas encore fait.
         $hadCode = null !== $registration->getTicketCode();
         $pdfContent = $this->pdfGenerator->generate($registration);
         if (!$hadCode) {
